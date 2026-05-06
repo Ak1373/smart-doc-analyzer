@@ -2,17 +2,18 @@ import os
 import streamlit as st
 from dotenv import load_dotenv
 
-from langchain.document_loaders import PyPDFLoader
 from langchain.text_splitter import RecursiveCharacterTextSplitter
-from langchain.embeddings import OpenAIEmbeddings
-from langchain.vectorstores import FAISS
-from langchain.chat_models import ChatOpenAI
 from langchain.chains import RetrievalQA
 
-# Load environment variables (for local use)
+from langchain_community.document_loaders import PyPDFLoader
+from langchain_community.vectorstores import FAISS
+
+from langchain_openai import OpenAIEmbeddings, ChatOpenAI
+
+# Load environment variables
 load_dotenv()
 
-# ✅ Set API key (works for both local + Streamlit Cloud)
+# Streamlit Cloud secrets
 if "OPENAI_API_KEY" in st.secrets:
     os.environ["OPENAI_API_KEY"] = st.secrets["OPENAI_API_KEY"]
 
@@ -41,6 +42,7 @@ def create_vector_store(documents):
     embeddings = OpenAIEmbeddings()
 
     vectorstore = FAISS.from_documents(chunks, embeddings)
+
     vectorstore.save_local(VECTOR_DB_PATH)
 
     return vectorstore
@@ -48,6 +50,7 @@ def create_vector_store(documents):
 
 def load_vector_store():
     embeddings = OpenAIEmbeddings()
+
     return FAISS.load_local(
         VECTOR_DB_PATH,
         embeddings,
@@ -56,11 +59,14 @@ def load_vector_store():
 
 
 def build_qa_chain(vectorstore):
-    retriever = vectorstore.as_retriever(search_kwargs={"k": 4})
+
+    retriever = vectorstore.as_retriever(
+        search_kwargs={"k": 4}
+    )
 
     llm = ChatOpenAI(
-        temperature=0,
-        model_name="gpt-4o-mini"
+        model="gpt-4o-mini",
+        temperature=0
     )
 
     qa_chain = RetrievalQA.from_chain_type(
@@ -73,14 +79,16 @@ def build_qa_chain(vectorstore):
 
 
 def initialize_rag():
-    # If vector DB doesn't exist → create it
+
     if not os.path.exists(VECTOR_DB_PATH):
+
         docs = load_and_process_pdfs()
 
         if not docs:
-            raise ValueError("No PDFs found in the data/ folder")
+            raise ValueError("No PDFs found in data folder")
 
         vectorstore = create_vector_store(docs)
+
     else:
         vectorstore = load_vector_store()
 
